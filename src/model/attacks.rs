@@ -2,6 +2,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::{sync::mpsc::Receiver, time::Instant};
 
+use crate::api::ApiError;
+
 #[derive(Debug, Deserialize, Clone, Default)]
 pub struct Attack {
     pub id: i32,
@@ -85,5 +87,5 @@ pub struct AttackState {
     pub loaded: bool, // ya se pidió al menos una vez (evita reintentos en bucle)
     pub is_loading: bool,
     pub error: Option<String>,
-    pub rx: Option<Receiver<Result<Vec<Attack>, String>>>,
+    pub rx: Option<Receiver<Result<Vec<Attack>, ApiError>>>,
 }

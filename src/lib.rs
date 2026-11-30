@@ -1,6 +1,7 @@
-use std::sync::mpsc::Receiver;
+use std::{sync::mpsc::Receiver, time::Instant};
 
 use crate::{
+    api::{ApiError, LoginOk},
     model::{attacks::AttackState, report::ReportState, sensors::SensorsState, stats::StatsState},
     view::{dashboard::dashboard_view, login::login_view},
 };
@@ -61,9 +62,11 @@ pub struct App {
     pub user: String,
     pub password: String,
     pub api_url: &'static str,
-    pub api_key: String,
+    pub token: String,
+    pub token_expires_at: Option<Instant>,
+    pub login_notice: Option<String>, // Avisa si la sesión caducó
     pub login_status: LoginStatus,
-    pub login_rx: Option<Receiver<Result<String, String>>>,
+    pub login_rx: Option<Receiver<Result<LoginOk, String>>>,
     pub current_tab: DashboardTab,
     pub attack: AttackState,
     pub report: ReportState,
@@ -76,10 +79,12 @@ impl Default for App {
         App {
             dark_mode: true,
             api_url: option_env!("API_URL").unwrap_or("http://localhost:8000"),
-            api_key: String::default(),
             current_view: Views::default(),
             user: String::default(),
             password: String::default(),
+            token: String::default(),
+            token_expires_at: None,
+            login_notice: None,
             login_status: LoginStatus::NotLoggedIn,
             login_rx: None,
             current_tab: DashboardTab::default(),
@@ -156,11 +161,62 @@ impl App {
             });
         });
     }
+
+    pub fn logout(&mut self, notice: Option<String>) {
+        if notice.is_none() {
+            self.user.clear();
+        }
+        self.password.clear();
+        self.token.clear();
+        self.token_expires_at = None;
+        self.login_rx = None;
+        self.login_status = LoginStatus::NotLoggedIn;
+        self.current_view = Views::Login;
+        self.current_tab = DashboardTab::default();
+        self.login_notice = notice;
+
+        self.attack = Default::default();
+        self.report = Default::default();
+        self.stats = Default::default();
+        self.sensors = Default::default();
+    }
+
+    /// Un 401 cierra la sesión y devuelve `None`; el resto vuelve como texto para mostrarlo.
+    pub fn on_api_error(&mut self, err: ApiError) -> Option<String> {
+        match err {
+            ApiError::Unauthorized => {
+                self.logout(Some(
+                    "Tu sesión expiró o ya no es válida. Inicia sesión de nuevo.".to_string(),
+                ));
+                None
+            }
+            ApiError::Message(msg) => Some(msg),
+        }
+    }
+
+    /// Cierra la sesión en cuanto vence el token, sin esperar a que el servidor responda 401.
+    fn check_session(&mut self, ctx: &egui::Context) {
+        if self.login_status != LoginStatus::LoggedIn {
+            return;
+        }
+        if let Some(expires_at) = self.token_expires_at {
+            let now = Instant::now();
+            if now >= expires_at {
+                self.logout(Some(
+                    "Tu sesión expiró. Inicia sesión de nuevo.".to_string(),
+                ));
+            } else {
+                // Despierta la UI justo al vencer, aunque el usuario no toque nada
+                ctx.request_repaint_after(expires_at - now);
+            }
+        }
+    }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
         self.set_theme(ui.ctx());
+        self.check_session(ui.ctx());
         self.top_bar(ui);
 
         if self.login_status == LoginStatus::NotLoggedIn {

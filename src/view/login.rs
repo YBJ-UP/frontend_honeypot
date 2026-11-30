@@ -1,8 +1,10 @@
-use std::sync::mpsc;
+use std::{
+    sync::mpsc,
+    time::{Duration, Instant},
+};
 
-use crate::{App, LoginStatus, Views};
+use crate::{App, LoginStatus, Views, api};
 use eframe::egui::{self, Color32, CornerRadius, Margin, RichText, frame};
-use serde::{Deserialize, Serialize};
 use tokio::spawn;
 
 pub fn login_view(app: &mut App, ui: &mut egui::Ui) {
@@ -19,12 +21,15 @@ pub fn login_view(app: &mut App, ui: &mut egui::Ui) {
     if let Some(rx) = &app.login_rx
         && let Ok(res) = rx.try_recv()
     {
+        app.login_rx = None;
         match res {
-            Ok(key) => {
-                app.login_rx = None;
+            Ok(session) => {
                 app.password.clear();
+                app.login_notice = None;
+                app.token = session.token;
+                app.token_expires_at =
+                    Instant::now().checked_add(Duration::from_secs(session.expires_in));
                 app.login_status = LoginStatus::LoggedIn;
-                app.api_key = key;
                 app.current_view = Views::MainDashboard;
             }
             Err(msg) => {
@@ -43,6 +48,12 @@ pub fn login_view(app: &mut App, ui: &mut egui::Ui) {
                 ui.set_width(300.0);
 
                 ui.heading(RichText::new("¡Bienvenido de vuelta!").strong());
+
+                // Aviso informativo (p. ej. sesión expirada)
+                if let Some(notice) = &app.login_notice {
+                    ui.add_space(10.0);
+                    ui.colored_label(Color32::from_rgb(255, 170, 0), notice);
+                }
 
                 ui.add_space(20.0);
 
@@ -72,6 +83,7 @@ pub fn login_view(app: &mut App, ui: &mut egui::Ui) {
                             && !app.password.is_empty()
                         {
                             app.login_status = LoginStatus::Loading;
+                            app.login_notice = None;
 
                             let (tx, rx) = mpsc::channel();
                             app.login_rx = Some(rx);
@@ -79,10 +91,12 @@ pub fn login_view(app: &mut App, ui: &mut egui::Ui) {
                             let api_url = app.api_url;
                             let username = app.user.clone();
                             let password = app.password.clone();
+                            let ctx = ui.ctx().clone();
 
                             spawn(async move {
-                                let result = login(api_url, &username, &password).await;
+                                let result = api::login(api_url, &username, &password).await;
                                 let _ = tx.send(result);
+                                ctx.request_repaint();
                             });
                         }
                     },
@@ -101,45 +115,4 @@ pub fn login_view(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
     });
-}
-
-#[derive(Serialize, Deserialize)]
-struct Credentials<'a> {
-    name: &'a str,
-    password: &'a str,
-}
-
-#[derive(Serialize, Deserialize)]
-struct ApiLoginResponse {
-    key: String,
-}
-
-async fn login(url: &str, user: &str, pw: &str) -> Result<String, String> {
-    let client = reqwest::Client::new();
-    let credentials = Credentials {
-        name: user,
-        password: pw,
-    };
-
-    let url = format!("{}/api/v1/auth/login", url);
-
-    let res = client
-        .post(&url)
-        .json(&credentials)
-        .send()
-        .await
-        .map_err(|e| format!("Error de conexión: {e}"))?;
-
-    if res.status().is_success() {
-        let data: ApiLoginResponse = res
-            .json()
-            .await
-            .map_err(|e| format!("Error en la respuesta del servidor: {}", e))?;
-
-        Ok(data.key)
-    } else if res.status() == 401 || res.status() == 403 {
-        Err("Usuario o contraseña inválidos".to_string())
-    } else {
-        Err(format!("Error del servidor ({})", res.status()))
-    }
 }

@@ -326,7 +326,7 @@ fn poll_reports(app: &mut App) {
         app.report.rx = None;
         match result {
             Ok(data) => app.report.data = Some(data),
-            Err(e) => app.report.error = Some(e),
+            Err(e) => app.report.error = app.on_api_error(e),
         }
     }
 }
@@ -340,12 +340,12 @@ fn request_reports(app: &mut App, ctx: &egui::Context) {
     app.report.rx = Some(rx);
 
     let api_url = app.api_url;
-    let api_key = app.api_key.clone();
+    let token = app.token.clone();
     let path = format!("/api/v1/reports?period={}", app.report.period.as_query());
     let ctx = ctx.clone();
 
     spawn(async move {
-        let result = get_json::<GeneralReport>(api_url, &path, &api_key).await;
+        let result = get_json::<GeneralReport>(api_url, &path, &token).await;
         let _ = tx.send(result);
         ctx.request_repaint(); // despierta la UI cuando llega la respuesta
     });

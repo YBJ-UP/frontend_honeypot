@@ -231,7 +231,7 @@ fn poll_stats(app: &mut App) {
         app.stats.rx = None;
         match result {
             Ok(data) => app.stats.sensors = data,
-            Err(e) => app.stats.error = Some(e),
+            Err(e) => app.stats.error = app.on_api_error(e),
         }
     }
 }
@@ -245,12 +245,11 @@ fn request_stats(app: &mut App, ctx: &egui::Context) {
     app.stats.rx = Some(rx);
 
     let api_url = app.api_url;
-    let api_key = app.api_key.clone();
+    let token = app.token.clone();
     let ctx = ctx.clone();
 
     spawn(async move {
-        let result =
-            get_json::<Vec<SensorCompare>>(api_url, "/api/v1/stats/compare", &api_key).await;
+        let result = get_json::<Vec<SensorCompare>>(api_url, "/api/v1/stats/compare", &token).await;
         let _ = tx.send(result);
         ctx.request_repaint(); // despierta la UI cuando llega la respuesta
     });

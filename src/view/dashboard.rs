@@ -56,13 +56,7 @@ fn side_panel(app: &mut App, ui: &mut egui::Ui) {
                     .inner_margin(egui::Margin::same(15))
                     .show(ui, |ui| {
                         if ui.button("Cerrar sesión").clicked() {
-                            app.login_status = crate::LoginStatus::NotLoggedIn;
-                            app.user.clear();
-                            app.password.clear();
-                            app.attack = Default::default();
-                            app.report = Default::default();
-                            app.stats = Default::default();
-                            app.sensors = Default::default();
+                            app.logout(None);
                         }
                         let user = if app.user.is_empty() {
                             "Admin"

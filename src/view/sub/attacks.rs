@@ -316,7 +316,7 @@ fn poll_attacks(app: &mut App) {
         app.attack.rx = None;
         match result {
             Ok(data) => app.attack.list = data,
-            Err(e) => app.attack.error = Some(e),
+            Err(e) => app.attack.error = app.on_api_error(e),
         }
     }
 }
@@ -331,7 +331,7 @@ fn request_attacks(app: &mut App, ctx: &egui::Context) {
     app.attack.rx = Some(rx);
 
     let api_url = app.api_url;
-    let api_key = app.api_key.clone();
+    let token = app.token.clone();
     let path = format!(
         "/api/v1/attacks?status={}&limit={}",
         app.attack.status_filter.as_query(),
@@ -340,7 +340,7 @@ fn request_attacks(app: &mut App, ctx: &egui::Context) {
     let ctx = ctx.clone();
 
     spawn(async move {
-        let result = get_json::<Vec<Attack>>(api_url, &path, &api_key).await;
+        let result = get_json::<Vec<Attack>>(api_url, &path, &token).await;
         let _ = tx.send(result);
         ctx.request_repaint(); // despierta la UI cuando llega la respuesta
     });

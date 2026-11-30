@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::mpsc::Receiver};
 
+use crate::api::ApiError;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Period {
     #[default]
@@ -130,5 +132,5 @@ pub struct ReportState {
     pub loaded: bool, // ya se pidió al menos una vez (evita reintentos en bucle)
     pub is_loading: bool,
     pub error: Option<String>,
-    pub rx: Option<Receiver<Result<GeneralReport, String>>>,
+    pub rx: Option<Receiver<Result<GeneralReport, ApiError>>>,
 }

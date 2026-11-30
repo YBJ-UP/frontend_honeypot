@@ -181,7 +181,7 @@ fn poll_sensors(app: &mut App) {
                 data.sort_by(|a, b| a.online.cmp(&b.online).then_with(|| a.name.cmp(&b.name)));
                 app.sensors.list = data;
             }
-            Err(e) => app.sensors.error = Some(e),
+            Err(e) => app.sensors.error = app.on_api_error(e),
         }
     }
 }
@@ -196,11 +196,11 @@ fn request_sensors(app: &mut App, ctx: &egui::Context) {
     app.sensors.rx = Some(rx);
 
     let api_url = app.api_url;
-    let api_key = app.api_key.clone();
+    let token = app.token.clone();
     let ctx = ctx.clone();
 
     spawn(async move {
-        let result = get_json::<Vec<Sensor>>(api_url, "/api/v1/sensors", &api_key).await;
+        let result = get_json::<Vec<Sensor>>(api_url, "/api/v1/sensors", &token).await;
         let _ = tx.send(result);
         ctx.request_repaint(); // despierta la UI cuando llega la respuesta
     });

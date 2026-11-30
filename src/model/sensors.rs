@@ -2,6 +2,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::{sync::mpsc::Receiver, time::Instant};
 
+use crate::api::ApiError;
+
 /// Un elemento de GET /sensors.
 #[derive(Debug, Deserialize, Clone)]
 pub struct Sensor {
@@ -25,7 +27,7 @@ pub struct SensorsState {
     pub loaded: bool, // ya se pidió al menos una vez (evita reintentos en bucle)
     pub is_loading: bool,
     pub error: Option<String>,
-    pub rx: Option<Receiver<Result<Vec<Sensor>, String>>>,
+    pub rx: Option<Receiver<Result<Vec<Sensor>, ApiError>>>,
 }
 
 impl Default for SensorsState {

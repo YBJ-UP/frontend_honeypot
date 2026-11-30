@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::mpsc::Receiver};
 
+use crate::api::ApiError;
+
 /// Una fila de GET /stats/compare (un sensor).
 #[derive(Debug, Deserialize, Clone)]
 pub struct SensorCompare {
@@ -24,5 +26,5 @@ pub struct StatsState {
     pub loaded: bool, // ya se pidió al menos una vez (evita reintentos en bucle)
     pub is_loading: bool,
     pub error: Option<String>,
-    pub rx: Option<Receiver<Result<Vec<SensorCompare>, String>>>,
+    pub rx: Option<Receiver<Result<Vec<SensorCompare>, ApiError>>>,
 }
